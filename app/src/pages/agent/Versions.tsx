@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { agentService } from '@/services/agent';
 import type { AgentVersionRead } from '@/services/agent';
+import { Authorized } from '@/components/Authorized';
 
 export default function AgentVersions() {
   const { id } = useParams<{ id: string }>();
@@ -89,15 +90,17 @@ export default function AgentVersions() {
                     <TableCell>{v.changelog ?? '-'}</TableCell>
                     <TableCell>
                       {!v.is_current && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={rolling === v.id}
-                          onClick={() => handleRollback(v.version, v.id)}
-                        >
-                          <RotateCcw className="h-4 w-4 mr-1" />
-                          {rolling === v.id ? '回滚中...' : '回滚'}
-                        </Button>
+                        <Authorized code="agent:rollback">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={rolling === v.id}
+                            onClick={() => handleRollback(v.version, v.id)}
+                          >
+                            <RotateCcw className="h-4 w-4 mr-1" />
+                            {rolling === v.id ? '回滚中...' : '回滚'}
+                          </Button>
+                        </Authorized>
                       )}
                     </TableCell>
                   </TableRow>

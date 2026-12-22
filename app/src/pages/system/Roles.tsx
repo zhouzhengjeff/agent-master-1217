@@ -18,6 +18,7 @@ import { apiSystemService } from '@/services/api/system'
 import type { BackendRole, BackendPermission } from '@/services/api/system'
 import { mockSystemService } from '@/services/mock/system'
 import type { Role } from '@/services/types/system'
+import { Authorized } from '@/components/Authorized'
 
 const PAGE_SIZE = 5
 
@@ -210,9 +211,11 @@ export default function SystemRoles() {
           <h1 className="text-3xl font-bold">角色管理</h1>
           <p className="text-muted-foreground mt-1">管理系统角色和权限分配</p>
         </div>
-        <Button onClick={() => { setEditRole(null); setFormOpen(true) }}>
-          <Plus className="h-4 w-4 mr-2" />创建角色
-        </Button>
+        <Authorized code="system:role:create">
+          <Button onClick={() => { setEditRole(null); setFormOpen(true) }}>
+            <Plus className="h-4 w-4 mr-2" />创建角色
+          </Button>
+        </Authorized>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -262,20 +265,26 @@ export default function SystemRoles() {
                   <TableCell>{r.permissions.length}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="sm" title="编辑"
-                        onClick={() => { setEditRole(r); setFormOpen(true) }}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      {!USE_MOCK && (
-                        <Button variant="ghost" size="sm" title="分配权限"
-                          onClick={() => { setAssignRole(r); setAssignOpen(true) }}>
-                          分配权限
+                      <Authorized code="system:role:update">
+                        <Button variant="ghost" size="sm" title="编辑"
+                          onClick={() => { setEditRole(r); setFormOpen(true) }}>
+                          <Edit className="h-4 w-4" />
                         </Button>
+                      </Authorized>
+                      {!USE_MOCK && (
+                        <Authorized code="system:role:assign-permission">
+                          <Button variant="ghost" size="sm" title="分配权限"
+                            onClick={() => { setAssignRole(r); setAssignOpen(true) }}>
+                            分配权限
+                          </Button>
+                        </Authorized>
                       )}
-                      <Button variant="ghost" size="sm" title="删除"
-                        onClick={() => { setDeleteTarget(r); setDeleteOpen(true) }}>
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
+                      <Authorized code="system:role:delete">
+                        <Button variant="ghost" size="sm" title="删除"
+                          onClick={() => { setDeleteTarget(r); setDeleteOpen(true) }}>
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </Authorized>
                     </div>
                   </TableCell>
                 </TableRow>

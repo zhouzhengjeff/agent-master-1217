@@ -167,3 +167,10 @@ rongchuang.db.bak_*
 **/docker/docker/
 # 临时调试脚本，不入库
 _tmp_check_perms.py
+app/scripts/.tmp-*
+# 设计期验证脚本与临时测试库（docs/design/db/_scratch）
+docs/design/db/_scratch/
+# Agent 工具的运行时状态目录，不属于仓库
+.codex/
+.kilo/
+.superpowers/

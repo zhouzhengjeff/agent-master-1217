@@ -25,4 +25,3 @@ async def login(
 ):
     resp =  await svc.login(data)
     return ResponseSchema(data=resp)
-

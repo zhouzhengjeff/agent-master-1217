@@ -1,6 +1,15 @@
 # test_file_uploader.py MinIO Python SDK example
+import os
+
+import pytest
 from minio import Minio
 from minio.error import S3Error
+
+# 该用例依赖本机 MinIO 服务与另一台机器上的样例文件，环境不满足时跳过
+pytestmark = pytest.mark.skipif(
+    not os.path.exists(r"C:\Users\53409\Desktop\aaa.png"),
+    reason="样例文件不在本机（该用例来自另一台机器），跳过 MinIO 上传测试",
+)
 
 
 def test_upload():

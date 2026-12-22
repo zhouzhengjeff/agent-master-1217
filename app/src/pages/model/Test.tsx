@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { modelService } from '@/services/model';
 import type { ModelRead } from '@/services/model';
+import { tokenStorage } from '@/services/api/client';
 
 export default function ModelTest() {
   const { id } = useParams<{ id: string }>();
@@ -97,7 +98,7 @@ export default function ModelTest() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
+          'Authorization': `Bearer ${tokenStorage.get() || ''}`
         },
         body: JSON.stringify(requestBody),
         signal: controllerRef.current.signal

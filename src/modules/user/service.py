@@ -56,17 +56,15 @@ class UserService:
 
     async def get_user_with_roles(self, user_id: int) -> User:
         # 和 get_user 一样，但返回的 User 对象会自动带上 roles
-        user = await self.repo.get_by_id(user_id)
-
-        # 因为 User.roles 设置了 lazy="selectin"，所以不需要额外操作
-        # user.roles  # 如果懒加载模式， . 一下，触发数据库查询即可
-        # 直接复用 get_user 即可
-        return user
+        # 复用 get_user 的"不存在 → 404"判定，避免端点拿到 None 后 500
+        return await self.get_user(user_id)
 
     async def search_page(self, offset: int,
                           limit: int,
                           keyword: str | None) -> tuple[list[User], int]:
         return await self.repo.search_page(offset, limit, keyword)
 
-    async def delete_user(self, user_id: int) -> None:
+    async def delete_user(self, user_id: int, current_user_id: int) -> None:
+        if user_id == current_user_id:
+            raise BizException(code=400, message="不能删除自己的账号")
         await self.repo.delete_by_id(user_id)

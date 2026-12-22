@@ -18,6 +18,7 @@ import { apiSystemService } from '@/services/api/system'
 import type { BackendUser, BackendRole } from '@/services/api/system'
 import { mockSystemService } from '@/services/mock/system'
 import type { User } from '@/services/types/system'
+import { Authorized } from '@/components/Authorized'
 
 const PAGE_SIZE = 5
 
@@ -190,9 +191,11 @@ export default function SystemUsers() {
           <h1 className="text-3xl font-bold">用户管理</h1>
           <p className="text-muted-foreground mt-1">管理系统用户账号</p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />添加用户
-        </Button>
+        <Authorized code="system:user:create">
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />添加用户
+          </Button>
+        </Authorized>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -247,15 +250,19 @@ export default function SystemUsers() {
                   <TableCell>
                     <div className="flex items-center gap-1">
                       {!USE_MOCK && (
-                        <Button variant="ghost" size="sm" title="分配角色"
-                          onClick={() => { setAssignUserId(u.id as number); setAssignOpen(true) }}>
-                          <ShieldCheck className="h-4 w-4" />
-                        </Button>
+                        <Authorized code="system:user:assign-role">
+                          <Button variant="ghost" size="sm" title="分配角色"
+                            onClick={() => { setAssignUserId(u.id as number); setAssignOpen(true) }}>
+                            <ShieldCheck className="h-4 w-4" />
+                          </Button>
+                        </Authorized>
                       )}
-                      <Button variant="ghost" size="sm" title="删除"
-                        onClick={() => { setDeleteTarget(u); setDeleteOpen(true) }}>
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
+                      <Authorized code="system:user:delete">
+                        <Button variant="ghost" size="sm" title="删除"
+                          onClick={() => { setDeleteTarget(u); setDeleteOpen(true) }}>
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </Authorized>
                     </div>
                   </TableCell>
                 </TableRow>

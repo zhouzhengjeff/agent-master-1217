@@ -15,6 +15,7 @@ import {
   LogOut,
   Home
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -24,33 +25,54 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { permissionStore } from '@/services/permission-store'
+import { ensurePermissionsLoaded } from '@/services/permission'
 
 export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [systemMenuOpen, setSystemMenuOpen] = useState(false)
+  const [systemMenuOpen, setSystemMenuOpen] = useState(() => location.pathname.startsWith('/system'))
+  const [permissionsReady, setPermissionsReady] = useState(false)
 
-  const menuItems = [
+  // 已登录但权限缓存缺失时补拉一次（消除"有 token 无权限"窗口）；
+  // 拉取失败则按空权限渲染（最保守），业务码 401 时 apiClient 兜底跳登录
+  useEffect(() => {
+    ensurePermissionsLoaded()
+      .catch(() => { /* 拉取失败：菜单按空权限渲染 */ })
+      .finally(() => setPermissionsReady(true))
+  }, [])
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/system')) setSystemMenuOpen(true)
+  }, [location.pathname])
+
+  type MenuItem = { path: string; label: string; icon?: LucideIcon; permission?: string }
+  const menuItems: MenuItem[] = [
     { path: '/', icon: LayoutDashboard, label: '工作台' },
-    { path: '/agents', icon: Bot, label: 'Agent管理' },
-    { path: '/models', icon: Brain, label: '模型管理' },
-    { path: '/prompts', icon: FileText, label: 'Prompt管理' },
-    { path: '/knowledge', icon: Database, label: '知识库' },
-    { path: '/tools', icon: Wrench, label: '工具管理' },
+    { path: '/agents', icon: Bot, label: 'Agent管理', permission: 'agent:read' },
+    { path: '/models', icon: Brain, label: '模型管理', permission: 'model:read' },
+    { path: '/prompts', icon: FileText, label: 'Prompt管理', permission: 'prompt:read' },
+    { path: '/knowledge', icon: Database, label: '知识库', permission: 'knowledge:read' },
+    { path: '/tools', icon: Wrench, label: '工具管理', permission: 'tool:read' },
     { path: '/conversations', icon: MessageSquare, label: '对话日志' },
     { path: '/analytics', icon: BarChart3, label: '数据统计' },
   ]
 
-  const systemMenuItems = [
-    { path: '/system/users', label: '用户管理' },
-    { path: '/system/roles', label: '角色管理' },
-    { path: '/system/permissions', label: '权限管理' },
+  const systemMenuItems: MenuItem[] = [
+    { path: '/system/users', label: '用户管理', permission: 'system:user:list' },
+    { path: '/system/roles', label: '角色管理', permission: 'system:role:list' },
+    { path: '/system/permissions', label: '权限管理', permission: 'system:permission:list' },
     { path: '/system/api-keys', label: 'API密钥' },
     { path: '/system/audit', label: '审计日志' },
     { path: '/system/alerts', label: '告警规则' },
     { path: '/system/settings', label: '系统配置' },
   ]
+
+  // 权限过滤：缺 permission 的项对任意登录用户可见；无权限的项整项不渲染
+  const canSee = (item: MenuItem) => !item.permission || permissionStore.has(item.permission)
+  const visibleMenuItems = menuItems.filter(canSee)
+  const visibleSystemMenuItems = systemMenuItems.filter(canSee)
 
   const isSystemPath = location.pathname.startsWith('/system')
 
@@ -103,82 +125,97 @@ export default function DashboardLayout() {
         {/* Navigation Menu */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           <div className="text-xs font-semibold text-gray-400 px-3 mb-2">平台功能</div>
-          
-          {menuItems.map((item) => {
-            const Icon = item.icon
-            const isActive = location.pathname === item.path || 
-              (item.path !== '/' && location.pathname.startsWith(item.path))
-            return (
-              <Link key={item.path} to={item.path}>
+
+          {!permissionsReady ? (
+            <div className="space-y-1" aria-live="polite">
+              {[160, 140, 180].map((w, i) => (
+                <div key={i} className="animate-pulse h-10 mx-3 rounded-lg bg-gray-100" style={{ width: `${w}px` }} />
+              ))}
+            </div>
+          ) : (
+            visibleMenuItems.map((item) => {
+              const Icon = item.icon
+              const isActive = location.pathname === item.path ||
+                (item.path !== '/' && location.pathname.startsWith(item.path))
+              return (
+                <Link key={item.path} to={item.path}>
+                  <div
+                    className={`
+                      relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all cursor-pointer
+                      ${isActive
+                        ? 'bg-blue-500 text-white'
+                        : 'text-gray-700 hover:bg-gray-100'
+                      }
+                    `}
+                  >
+                    {isActive && (
+                      <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-blue-600 rounded-r-full" />
+                    )}
+                    {Icon && <Icon className="h-5 w-5 flex-shrink-0" />}
+                    <span className="text-sm font-medium">{item.label}</span>
+                  </div>
+                </Link>
+              )
+            })
+          )}
+
+          {/* System Menu with Submenu */}
+          {!permissionsReady ? (
+            <div className="pt-4">
+              <div className="text-xs font-semibold text-gray-400 px-3 mb-2">系统设置</div>
+              <div className="animate-pulse h-10 mx-3 rounded-lg bg-gray-100" />
+            </div>
+          ) : visibleSystemMenuItems.length > 0 ? (
+            <div className="pt-4">
+              <div className="text-xs font-semibold text-gray-400 px-3 mb-2">系统设置</div>
+              <div>
                 <div
                   className={`
                     relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all cursor-pointer
-                    ${isActive 
-                      ? 'bg-blue-500 text-white' 
+                    ${isSystemPath
+                      ? 'bg-blue-500 text-white'
                       : 'text-gray-700 hover:bg-gray-100'
                     }
                   `}
+                  onClick={() => setSystemMenuOpen(!systemMenuOpen)}
                 >
-                  {isActive && (
+                  {isSystemPath && (
                     <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-blue-600 rounded-r-full" />
                   )}
-                  <Icon className="h-5 w-5 flex-shrink-0" />
-                  <span className="text-sm font-medium">{item.label}</span>
+                  <Settings className="h-5 w-5 flex-shrink-0" />
+                  <span className="text-sm font-medium flex-1">系统管理</span>
+                  {systemMenuOpen ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4" />
+                  )}
                 </div>
-              </Link>
-            )
-          })}
-          
-          {/* System Menu with Submenu */}
-          <div className="pt-4">
-            <div className="text-xs font-semibold text-gray-400 px-3 mb-2">系统设置</div>
-            <div>
-              <div
-                className={`
-                  relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all cursor-pointer
-                  ${isSystemPath 
-                    ? 'bg-blue-500 text-white' 
-                    : 'text-gray-700 hover:bg-gray-100'
-                  }
-                `}
-                onClick={() => setSystemMenuOpen(!systemMenuOpen)}
-              >
-                {isSystemPath && (
-                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-blue-600 rounded-r-full" />
-                )}
-                <Settings className="h-5 w-5 flex-shrink-0" />
-                <span className="text-sm font-medium flex-1">系统管理</span>
-                {systemMenuOpen ? (
-                  <ChevronDown className="h-4 w-4" />
-                ) : (
-                  <ChevronRight className="h-4 w-4" />
+
+                {systemMenuOpen && (
+                  <div className="mt-1 ml-8 space-y-1">
+                    {visibleSystemMenuItems.map((item) => {
+                      const isActive = location.pathname === item.path
+                      return (
+                        <Link key={item.path} to={item.path}>
+                          <div
+                            className={`
+                              px-3 py-2 rounded-lg text-sm transition-all cursor-pointer
+                              ${isActive
+                                ? 'bg-blue-500 text-white'
+                                : 'text-gray-600 hover:bg-gray-100'
+                              }
+                            `}
+                          >
+                            {item.label}
+                          </div>
+                        </Link>
+                      )
+                    })}
+                  </div>
                 )}
               </div>
-              
-              {systemMenuOpen && (
-                <div className="mt-1 ml-8 space-y-1">
-                  {systemMenuItems.map((item) => {
-                    const isActive = location.pathname === item.path
-                    return (
-                      <Link key={item.path} to={item.path}>
-                        <div
-                          className={`
-                            px-3 py-2 rounded-lg text-sm transition-all cursor-pointer
-                            ${isActive 
-                              ? 'bg-blue-500 text-white' 
-                              : 'text-gray-600 hover:bg-gray-100'
-                            }
-                          `}
-                        >
-                          {item.label}
-                        </div>
-                      </Link>
-                    )
-                  })}
-                </div>
-              )}
             </div>
-          </div>
+          ) : null}
         </nav>
 
         {/* User Area at Bottom */}

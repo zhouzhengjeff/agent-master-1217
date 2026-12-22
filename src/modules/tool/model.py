@@ -12,10 +12,10 @@ class Tool(BaseModel):
         Text, nullable=True, comment="工具描述"
     )
     type: Mapped[str] = mapped_column(
-        String(50), comment="工具类型: builtin/http_api/custom_function"
+        String(50), index=True, comment="工具类型: builtin/http_api/custom_function"
     )
     status: Mapped[str] = mapped_column(
-        String(50), default="disabled", comment="状态: enabled/disabled/error"
+        String(50), default="disabled", index=True, comment="状态: enabled/disabled/error"
     )
     config: Mapped[dict | None] = mapped_column(
         JSON, nullable=True, comment="工具配置（因类型而异）"

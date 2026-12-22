@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Text, BigInteger, Integer, Float, ForeignKey, DateTime
+from sqlalchemy import String, Text, BigInteger, Integer, Float, ForeignKey, DateTime, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.core.base_model import BaseModel
 
@@ -13,7 +13,7 @@ class KnowledgeBase(BaseModel):
         String(500), nullable=True, comment="描述"
     )
     status: Mapped[str] = mapped_column(
-        String(50), default="empty", comment="状态: ready/indexing/error/empty"
+        String(50), default="empty", index=True, comment="状态: ready/indexing/error/empty"
     )
     document_count: Mapped[int] = mapped_column(Integer, default=0, comment="文档数量")
     segment_count: Mapped[int] = mapped_column(Integer, default=0, comment="分段数量")
@@ -53,7 +53,7 @@ class Document(BaseModel):
 
     knowledge_base_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("knowledge_bases.id", ondelete="CASCADE"),
-        comment="所属知识库ID"
+        index=True, comment="所属知识库ID"
     )
     file_name: Mapped[str] = mapped_column(String(500), comment="文件名")
     file_type: Mapped[str] = mapped_column(
@@ -64,7 +64,7 @@ class Document(BaseModel):
         String(1000), nullable=True, comment="MinIO 存储路径"
     )
     status: Mapped[str] = mapped_column(
-        String(50), default="pending",
+        String(50), default="pending", index=True,
         comment="处理状态: pending/processing/completed/failed"
     )
     segment_count: Mapped[int] = mapped_column(Integer, default=0, comment="分段数量")
@@ -87,6 +87,13 @@ class Document(BaseModel):
 class Segment(BaseModel):
     """文档分段表"""
     __tablename__ = "segments"
+    __table_args__ = (
+        # GET /knowledge-bases/{id}/segments 直接按库查，不经过 documents
+        Index("ix_segments_kb_id", "knowledge_base_id"),
+        # GET /knowledge-bases/{id}/documents/{doc_id}/segments 需要按文档有序取；
+        # 复合索引同时覆盖过滤与排序，因此不再单独为 document_id 建索引
+        Index("ix_segments_document_id_position", "document_id", "position"),
+    )
 
     knowledge_base_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("knowledge_bases.id", ondelete="CASCADE"),

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Authorized } from '@/components/Authorized';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -107,9 +108,11 @@ export default function ModelCreate() {
         </div>
         <div className="flex gap-2">
           <Button type="button" variant="outline" onClick={() => navigate('/models')}>取消</Button>
-          <Button type="submit" disabled={loading}>
-            {loading ? '保存中...' : id ? '保存修改' : '添加模型'}
-          </Button>
+          <Authorized code={id ? 'model:update' : 'model:create'}>
+            <Button type="submit" disabled={loading}>
+              {loading ? '保存中...' : id ? '保存修改' : '添加模型'}
+            </Button>
+          </Authorized>
         </div>
       </div>
 

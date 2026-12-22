@@ -9,10 +9,10 @@ class ModelProvider(BaseModel):
 
     name: Mapped[str] = mapped_column(String(100), comment="供应商名称")
     type: Mapped[str] = mapped_column(
-        String(50), comment="供应商类型: openai/anthropic/aliyun/azure/local/custom"
+        String(50), index=True, comment="供应商类型: openai/anthropic/aliyun/azure/local/custom"
     )
     status: Mapped[str] = mapped_column(
-        String(50), default="disconnected",
+        String(50), default="disconnected", index=True,
         comment="连接状态: connected/disconnected/error"
     )
     endpoint: Mapped[str] = mapped_column(String(500), comment="API端点地址")

@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     MINIO_BUCKET: str = "knowledge-docs"
     MINIO_SECURE: bool = False
 
+    # API Key 加密密钥（Fernet 32字节 url-safe base64）。
+    # 生成方式: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # 未配置时用内置开发密钥（见 src/utils/crypto_utils.py），生产必须配置
+    ENCRYPTION_KEY: str = ""
+
 
     LOG_LEVEL: str = "DEBUG"
     LOG_DIR: str = "logs"

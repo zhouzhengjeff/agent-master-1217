@@ -1,4 +1,5 @@
 import asyncio
+import sys
 from datetime import datetime
 from sqlalchemy import func, select, insert as sa_insert
 
@@ -14,6 +15,9 @@ from src.modules.knowledge.model import KnowledgeBase, Document, Segment
 from src.modules.tool.model import Tool
 from src.modules.agent.model import Agent, AgentVersion
 from src.utils.password_utils import hash_password
+from src.utils.crypto_utils import encrypt_api_key
+from src.modules.rbac import model as rbac_model
+from src.modules.rbac.repository import RbacRepository
 
 # 导入全部 ORM 模块，确保 Base.metadata 包含所有表
 import src.modules.provider.model  # noqa: F401
@@ -23,27 +27,13 @@ import src.modules.knowledge.model  # noqa: F401
 import src.modules.tool.model  # noqa: F401
 import src.modules.agent.model  # noqa: F401
 
-ROLE_DEFS = [
-    ("admin", "管理员", "系统管理员,拥有全部权限"),
-    ("operator", "运营人员", "日常业务操作人员"),
-]
-
-PERM_DEFS = [
-    ("user:list", "查看用户", "用户列表与详情查询"),
-    ("user:create", "创建用户", ""),
-    ("user:update", "修改用户", ""),
-    ("user:delete", "删除用户", ""),
-    ("role:list", "查看角色", ""),
-    ("role:assign", "分配角色", ""),
-    ("permission:list", "查看权限", ""),
-    ("agent:*", "Agent管理", "Agent 的增删改查与版本管理"),
-    ("model:*", "模型管理", ""),
-    ("prompt:*", "Prompt管理", ""),
-    ("knowledge:*", "知识库管理", ""),
-    ("tool:*", "工具管理", ""),
-]
-
-ADMIN_CREDENTIALS = ("admin", "123456", "admin@example.com")
+# 权限目录（56 条）、预置角色（3 个）、角色权限映射与演示账号的唯一来源是
+# src.modules.rbac.model：本脚本不再自写字面量（overview-plan R-7 防漂移）。
+ROLE_DEFS: list[tuple[str, str, str]] = list(rbac_model.ROLE_DEFS)
+PERM_DEFS: list[tuple[str, str, str]] = list(rbac_model.PERMISSION_CATALOG)
+ROLE_PERMISSION_CODES = rbac_model.ROLE_PERMISSION_CODES
+# (username, password, email, role_code, is_superuser)
+DEMO_ACCOUNTS = rbac_model.DEMO_ACCOUNTS
 
 
 # ==================== 业务演示数据 ====================
@@ -455,42 +445,68 @@ async def _count(db, model) -> int:
     return (await db.execute(select(func.count()).select_from(model))).scalar() or 0
 
 
-async def seed_auth(db) -> None:
-    """初始化用户/角色/权限"""
-    if await _count(db, User):
-        return
-    roles: dict[str, Role] = {}
-    for code, name, desc in ROLE_DEFS:
-        role = Role(code=code, name=name, description=desc)
-        db.add(role)
-        roles[code] = role
-    await db.flush()
+async def seed_auth(db, *, force: bool = False) -> None:
+    """初始化/补齐 RBAC 数据：56 权限 + 3 角色 + 角色权限映射 + 3 个演示账号。
 
-    for code, name, desc in PERM_DEFS:
-        db.add(Permission(code=code, name=name, description=desc or None))
-    await db.flush()
+    幂等语义（按差量补齐，不再以"users 表非空"为门槛）：
+    - 权限/角色/映射：只插入缺失行；
+    - 演示账号：不存在则创建，存在则补 is_superuser 与角色绑定（不覆盖其他字段）；
+    - force=True：按 role_permissions → user_roles → permissions → roles 顺序清空后全量重建，
+      users 表只增不改不删（非演示用户保留，其角色绑定会被清空）。
+    """
+    repo = RbacRepository(db)
 
-    viewer_perms = {"user:list", "role:list", "permission:list"}
-    perm_rows = (await db.execute(select(Permission.code, Permission.id))).all()
-    perm_id_map = {row[0]: row[1] for row in perm_rows}
-    for code, name, _ in ROLE_DEFS:
-        rid = roles[code].id
-        for pcode, _, _ in PERM_DEFS:
-            if code == "admin" or pcode in viewer_perms:
-                pid = perm_id_map[pcode]
-                await db.execute(sa_insert(role_permissions).values(role_id=rid, permission_id=pid))
+    if force:
+        await repo.clear_auth_data()
+        print("[auth] --force-auth：已清空 role_permissions / user_roles / permissions / roles")
 
-    username, password, email = ADMIN_CREDENTIALS
-    admin_user = User(
-        username=username,
-        email=email,
-        hashed_password=hash_password(password),
-        is_superuser=True,
+    created_perms = await repo.create_permissions(PERM_DEFS)
+    role_ids = await repo.create_roles(ROLE_DEFS)
+    linked = await repo.link_role_permissions(role_ids, ROLE_PERMISSION_CODES)
+
+    existing_users = {
+        user.username: user
+        for user in (
+            await db.scalars(
+                select(User).where(User.username.in_([a[0] for a in DEMO_ACCOUNTS]))
+            )
+        ).all()
+    }
+    for username, password, email, _role_code, is_superuser in DEMO_ACCOUNTS:
+        user = existing_users.get(username)
+        if user is None:
+            user = User(
+                username=username,
+                email=email,
+                hashed_password=hash_password(password),
+                is_superuser=is_superuser,
+            )
+            db.add(user)
+            await db.flush()
+            existing_users[username] = user
+        elif user.is_superuser != is_superuser:
+            user.is_superuser = is_superuser
+            await db.flush()
+
+    linked_users = await repo.link_user_roles(
+        {username: user.id for username, user in existing_users.items()},
+        role_ids,
+        {username: role_code for username, _p, _e, role_code, _s in DEMO_ACCOUNTS},
     )
-    db.add(admin_user)
-    await db.flush()
-    await db.execute(sa_insert(user_roles).values(user_id=admin_user.id, role_id=roles["admin"].id))
-    print(f"[auth] 创建用户 [{username}/{password}], 角色 {len(ROLE_DEFS)}, 权限 {len(PERM_DEFS)}")
+
+    wildcard_samples = await repo.list_wildcard_codes()
+    if wildcard_samples:
+        print(
+            "[auth] 检测到 V1 旧权限编码（如 "
+            + "、".join(wildcard_samples)
+            + "）仍在库中，执行 `python init_data.py --force-auth` 可重建权限目录"
+        )
+
+    print(
+        f"[auth] 权限 +{created_perms} 条（共 {len(await repo.list_permission_codes())} 条）, "
+        f"角色 {len(role_ids)} 个, 角色权限映射 +{linked} 行, "
+        f"演示账号 {len(DEMO_ACCOUNTS)} 个, 账号角色绑定 +{linked_users} 行"
+    )
 
 
 async def seed_providers_and_models(db) -> None:
@@ -499,7 +515,9 @@ async def seed_providers_and_models(db) -> None:
         return
     providers: list[ModelProvider] = []
     for p in PROVIDER_DEFS:
-        provider = ModelProvider(**p)
+        # api_key 与接口写入同一口径加密（D5）：种子直插 ORM 会绕过 ProviderService，
+        # 不在这里加密就会让"新库 api_key 全是明文"与文档声明不符
+        provider = ModelProvider(**{**p, "api_key": encrypt_api_key(p["api_key"])})
         db.add(provider)
         providers.append(provider)
     await db.flush()
@@ -594,12 +612,15 @@ async def seed_agents(db) -> None:
     print(f"[agent] 创建 Agent {len(AGENT_DEFS)} 个")
 
 
-async def main() -> None:
+async def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else argv
+    force_auth = "--force-auth" in args
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
     async with AsyncSessionLocal() as db:
-        await seed_auth(db)
+        await seed_auth(db, force=force_auth)
         await seed_providers_and_models(db)
         await seed_prompts(db)
         await seed_knowledge(db)
@@ -611,6 +632,8 @@ async def main() -> None:
     async with AsyncSessionLocal() as db:
         counts = {
             "用户": await _count(db, User),
+            "角色": await _count(db, Role),
+            "权限": await _count(db, Permission),
             "供应商": await _count(db, ModelProvider),
             "模型": await _count(db, LLMModel),
             "Prompt": await _count(db, Prompt),

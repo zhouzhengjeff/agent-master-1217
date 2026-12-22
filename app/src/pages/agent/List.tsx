@@ -10,6 +10,7 @@ import { Plus, Search, Play, Pause, Settings, Trash2, Bot, Activity } from 'luci
 import { agentService } from '@/services/agent'
 import type { AgentRead } from '@/services/agent'
 import Pagination from '@/components/Pagination'
+import { Authorized } from '@/components/Authorized'
 
 const PAGE_SIZE = 5
 
@@ -90,9 +91,11 @@ export default function AgentList() {
           <h2 className="text-3xl font-bold tracking-tight">Agent管理</h2>
           <p className="text-muted-foreground">创建和管理智能Agent</p>
         </div>
-        <Button onClick={() => navigate('/agents/create')}>
-          <Plus className="mr-2 h-4 w-4" />新建Agent
-        </Button>
+        <Authorized code="agent:create">
+          <Button onClick={() => navigate('/agents/create')}>
+            <Plus className="mr-2 h-4 w-4" />新建Agent
+          </Button>
+        </Authorized>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -159,17 +162,23 @@ export default function AgentList() {
                   <TableCell><span className="font-medium text-green-600">{agent.success_rate.toFixed(1)}%</span></TableCell>
                   <TableCell>{agent.call_count_7d.toLocaleString()}</TableCell>
                   <TableCell>{agent.version}</TableCell>
-                  <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex justify-end gap-2">
-                      <Button variant="ghost" size="icon" onClick={() => handleToggleStatus(agent)}>
-                        {agent.status === 'active' ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => navigate(`/agents/${agent.id}/edit`)}>
-                        <Settings className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => { setAgentToDelete(agent.id); setDeleteDialogOpen(true) }}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                  <TableCell className="text-right w-32" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-end gap-1 w-28">
+                      <Authorized code="agent:run">
+                        <Button variant="ghost" size="icon" onClick={() => handleToggleStatus(agent)}>
+                          {agent.status === 'active' ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                        </Button>
+                      </Authorized>
+                      <Authorized code="agent:update">
+                        <Button variant="ghost" size="icon" onClick={() => navigate(`/agents/${agent.id}/edit`)}>
+                          <Settings className="h-4 w-4" />
+                        </Button>
+                      </Authorized>
+                      <Authorized code="agent:delete">
+                        <Button variant="ghost" size="icon" onClick={() => { setAgentToDelete(agent.id); setDeleteDialogOpen(true) }}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </Authorized>
                     </div>
                   </TableCell>
                 </TableRow>

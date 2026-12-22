@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.modules.user.model import User
+from src.modules.rbac.deps import require_permission
 from src.infra.database import get_db
 from src.core.base_schema import ResponseSchema, PageResult
 from src.core.deps import PageParams
@@ -19,13 +21,15 @@ def get_agent_service(db: AsyncSession = Depends(get_db)) -> AgentService:
 @router.post("", response_model=ResponseSchema[AgentRead], summary="创建Agent")
 async def create_agent(
     data: AgentCreate,
+    current_user: User = Depends(require_permission("agent:create")),
     svc: AgentService = Depends(get_agent_service),
 ):
-    result = await svc.create_agent(data)
+    result = await svc.create_agent(data, current_user=current_user.username)
     return ResponseSchema(data=result)
 
 
-@router.get("", response_model=ResponseSchema[PageResult[AgentRead]], summary="Agent列表")
+@router.get("", response_model=ResponseSchema[PageResult[AgentRead]], summary="Agent列表",
+            dependencies=[Depends(require_permission("agent:read"))])
 async def list_agents(
     params: PageParams = Depends(),
     svc: AgentService = Depends(get_agent_service),
@@ -34,7 +38,8 @@ async def list_agents(
     return ResponseSchema(data=page_result)
 
 
-@router.get("/{agent_id}", response_model=ResponseSchema[AgentRead], summary="Agent详情")
+@router.get("/{agent_id}", response_model=ResponseSchema[AgentRead], summary="Agent详情",
+            dependencies=[Depends(require_permission("agent:read"))])
 async def get_agent(
     agent_id: int,
     svc: AgentService = Depends(get_agent_service),
@@ -43,7 +48,8 @@ async def get_agent(
     return ResponseSchema(data=result)
 
 
-@router.put("/{agent_id}", response_model=ResponseSchema[AgentRead], summary="更新Agent")
+@router.put("/{agent_id}", response_model=ResponseSchema[AgentRead], summary="更新Agent",
+            dependencies=[Depends(require_permission("agent:update"))])
 async def update_agent(
     agent_id: int, data: AgentUpdate,
     svc: AgentService = Depends(get_agent_service),
@@ -52,7 +58,8 @@ async def update_agent(
     return ResponseSchema(data=result)
 
 
-@router.delete("/{agent_id}", response_model=ResponseSchema, summary="删除Agent")
+@router.delete("/{agent_id}", response_model=ResponseSchema, summary="删除Agent",
+            dependencies=[Depends(require_permission("agent:delete"))])
 async def delete_agent(
     agent_id: int,
     svc: AgentService = Depends(get_agent_service),
@@ -61,7 +68,8 @@ async def delete_agent(
     return ResponseSchema(message="删除成功")
 
 
-@router.post("/{agent_id}/start", response_model=ResponseSchema[AgentRead], summary="启动Agent")
+@router.post("/{agent_id}/start", response_model=ResponseSchema[AgentRead], summary="启动Agent",
+            dependencies=[Depends(require_permission("agent:run"))])
 async def start_agent(
     agent_id: int,
     svc: AgentService = Depends(get_agent_service),
@@ -70,7 +78,8 @@ async def start_agent(
     return ResponseSchema(data=result)
 
 
-@router.post("/{agent_id}/stop", response_model=ResponseSchema[AgentRead], summary="停止Agent")
+@router.post("/{agent_id}/stop", response_model=ResponseSchema[AgentRead], summary="停止Agent",
+            dependencies=[Depends(require_permission("agent:run"))])
 async def stop_agent(
     agent_id: int,
     svc: AgentService = Depends(get_agent_service),
@@ -79,7 +88,8 @@ async def stop_agent(
     return ResponseSchema(data=result)
 
 
-@router.post("/{agent_id}/publish", response_model=ResponseSchema[AgentRead], summary="发布版本")
+@router.post("/{agent_id}/publish", response_model=ResponseSchema[AgentRead], summary="发布版本",
+            dependencies=[Depends(require_permission("agent:publish"))])
 async def publish_agent(
     agent_id: int, data: PublishRequest,
     svc: AgentService = Depends(get_agent_service),
@@ -88,7 +98,8 @@ async def publish_agent(
     return ResponseSchema(data=result)
 
 
-@router.get("/{agent_id}/versions", response_model=ResponseSchema[list[AgentVersionRead]], summary="版本列表")
+@router.get("/{agent_id}/versions", response_model=ResponseSchema[list[AgentVersionRead]], summary="版本列表",
+            dependencies=[Depends(require_permission("agent:version"))])
 async def get_versions(
     agent_id: int,
     svc: AgentService = Depends(get_agent_service),
@@ -97,7 +108,8 @@ async def get_versions(
     return ResponseSchema(data=results)
 
 
-@router.post("/{agent_id}/rollback", response_model=ResponseSchema[AgentRead], summary="回滚版本")
+@router.post("/{agent_id}/rollback", response_model=ResponseSchema[AgentRead], summary="回滚版本",
+            dependencies=[Depends(require_permission("agent:rollback"))])
 async def rollback_agent(
     agent_id: int, data: RollbackRequest,
     svc: AgentService = Depends(get_agent_service),

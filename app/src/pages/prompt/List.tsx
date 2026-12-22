@@ -10,6 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { promptService } from '@/services/prompt';
 import type { PromptRead } from '@/services/prompt';
 import Pagination from '@/components/Pagination';
+import { Authorized } from '@/components/Authorized';
 
 const PAGE_SIZE = 5;
 
@@ -81,9 +82,11 @@ export default function PromptList() {
           <h1 className="text-3xl font-bold">Prompt管理</h1>
           <p className="text-muted-foreground mt-1">管理和优化提示词模板</p>
         </div>
-        <Button onClick={() => navigate('/prompts/create')}>
-          <Plus className="h-4 w-4 mr-2" />创建Prompt
-        </Button>
+        <Authorized code="prompt:create">
+          <Button onClick={() => navigate('/prompts/create')}>
+            <Plus className="h-4 w-4 mr-2" />创建Prompt
+          </Button>
+        </Authorized>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -150,19 +153,25 @@ export default function PromptList() {
                   <TableCell>
                     <div className="flex items-center gap-2">
                       {prompt.status === 'draft' && (
-                        <Button variant="ghost" size="sm" onClick={() => handlePublish(prompt.id)}>
-                          <BookOpen className="h-4 w-4" />
-                        </Button>
+                        <Authorized code="prompt:publish">
+                          <Button variant="ghost" size="sm" onClick={() => handlePublish(prompt.id)}>
+                            <BookOpen className="h-4 w-4" />
+                          </Button>
+                        </Authorized>
                       )}
-                      <Button variant="ghost" size="sm" onClick={() => navigate(`/prompts/${prompt.id}/edit`)}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
+                      <Authorized code="prompt:update">
+                        <Button variant="ghost" size="sm" onClick={() => navigate(`/prompts/${prompt.id}/edit`)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      </Authorized>
                       <Button variant="ghost" size="sm" onClick={() => navigate(`/prompts/${prompt.id}/versions`)}>
                         版本
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => { setPromptToDelete(prompt.id); setDeleteDialogOpen(true); }}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      <Authorized code="prompt:delete">
+                        <Button variant="ghost" size="sm" onClick={() => { setPromptToDelete(prompt.id); setDeleteDialogOpen(true); }}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </Authorized>
                     </div>
                   </TableCell>
                 </TableRow>

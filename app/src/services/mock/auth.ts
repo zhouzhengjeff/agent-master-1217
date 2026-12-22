@@ -1,5 +1,7 @@
 import type { LoginRequest, TokenResponse, CaptchaResponse } from '../api/auth'
 import { tokenStorage } from '../api/client'
+import { ALL_PERMISSION_CODES } from '@/config/permissions-catalog'
+import { permissionStore } from '../permission-store'
 
 // Mock 验证码（固定返回，前端自行生成图片）
 export const mockAuthService = {
@@ -18,15 +20,22 @@ export const mockAuthService = {
       'user',
       JSON.stringify({ id: 1, username: data.username, email: `${data.username}@example.com`, is_active: true })
     )
+    // mock 登录灌全目录（PRD §6.3：mock 模式行为与 V1 一致）
+    permissionStore.set({
+      is_superuser: true,
+      roles: [{ code: 'admin', name: '管理员' }],
+      permissions: ALL_PERMISSION_CODES,
+    })
     return { access_token: token, token_type: 'bearer' }
   },
 
   logout() {
     tokenStorage.remove()
+    permissionStore.clear()
     localStorage.removeItem('user')
   },
 
   isLoggedIn(): boolean {
-    return !!tokenStorage.get()
+    return tokenStorage.isValid()
   },
 }

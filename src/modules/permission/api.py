@@ -10,11 +10,15 @@ from src.core.base_schema import ResponseSchema
 from src.modules.permission.service import PermissionService
 from src.modules.permission.schema import PermissionRead
 
+from src.modules.rbac.deps import require_permission
+
+
 router = APIRouter(prefix="/permissions", tags=["权限"])
 
 def get_permission_service(db: AsyncSession = Depends(get_db)) -> PermissionService:
     return PermissionService(db)
-@router.get("/search", response_model=ResponseSchema[PageResult[PermissionRead]], summary="分页搜索权限")
+@router.get("/search", response_model=ResponseSchema[PageResult[PermissionRead]], summary="分页搜索权限",
+            dependencies=[Depends(require_permission("system:permission:list"))])
 async def list_search_results(svc: PermissionService = Depends(get_permission_service),
                               params: PageParams = Depends()):
     """分页搜索权限"""
@@ -32,7 +36,8 @@ async def list_search_results(svc: PermissionService = Depends(get_permission_se
     ))
 
 # GET	/api/v1/permissions/{permission_id}	权限详情
-@router.get("/{permission_id}", response_model=ResponseSchema[PermissionRead],summary="获取权限详情")
+@router.get("/{permission_id}", response_model=ResponseSchema[PermissionRead],summary="获取权限详情",
+            dependencies=[Depends(require_permission("system:permission:list"))])
 async def get_permission(permission_id: int,
                          svc: PermissionService = Depends(get_permission_service)):
     # 查到数据库的 permission； api 调用 service
@@ -42,7 +47,8 @@ async def get_permission(permission_id: int,
     # api 封装返回值； 把 entity 转成 vo(value object)
     return ResponseSchema(data=PermissionRead.model_validate(perm))
 
-@router.get("/", response_model=ResponseSchema[list[PermissionRead]], summary="获取所有权限列表")
+@router.get("/", response_model=ResponseSchema[list[PermissionRead]], summary="获取所有权限列表",
+            dependencies=[Depends(require_permission("system:permission:list"))])
 async def list_permissions(service: PermissionService = Depends(get_permission_service)):
     """获取所有权限"""
     permissions = await service.list_permissions()
@@ -53,14 +59,16 @@ async def list_permissions(service: PermissionService = Depends(get_permission_s
     return ResponseSchema(data=perms)
 
 # POST	/api/v1/permissions	创建权限
-@router.post("",response_model= ResponseSchema[PermissionRead],summary="创建权限")
+@router.post("",response_model= ResponseSchema[PermissionRead],summary="创建权限",
+            dependencies=[Depends(require_permission("system:permission:create"))])
 async def create_permission(data: PermissionCreate,
                             svc: PermissionService = Depends(get_permission_service)):
     perm = await svc.create_permission(data)
     return ResponseSchema(data=PermissionRead.model_validate(perm))
 
 # PUT	/api/v1/permissions/{permission_id}	更新权限
-@router.put("/{permission_id}",response_model=ResponseSchema[PermissionRead],summary="更新权限")
+@router.put("/{permission_id}",response_model=ResponseSchema[PermissionRead],summary="更新权限",
+            dependencies=[Depends(require_permission("system:permission:update"))])
 async def update_permission(
                             permission_id: int,
                             data: PermissionUpdate,  # 前端提交的数据
@@ -70,7 +78,8 @@ async def update_permission(
 
 
 # DELETE	/api/v1/permissions/{permission_id}	删除权限
-@router.delete("/{permission_id}",response_model=ResponseSchema,summary="删除权限")
+@router.delete("/{permission_id}",response_model=ResponseSchema,summary="删除权限",
+            dependencies=[Depends(require_permission("system:permission:delete"))])
 async def delete_permission(permission_id: int,
                             svc: PermissionService = Depends(get_permission_service)):
     await svc.delete_permission(permission_id)

@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.exceptions import BizException
 from src.core.base_schema import PageResult
@@ -5,6 +6,7 @@ from src.core.deps import PageParams
 from src.modules.provider.model import ModelProvider
 from src.modules.provider.repository import ProviderRepository
 from src.modules.provider.schema import ProviderCreate, ProviderUpdate, ProviderRead
+from src.utils.crypto_utils import encrypt_api_key
 
 
 class ProviderService:
@@ -17,12 +19,12 @@ class ProviderService:
         if existing:
             raise BizException(code=40001, message=f"供应商 '{data.name}' 已存在")
 
-        # 2. 创建 ORM 对象
+        # 2. 创建 ORM 对象（api_key 加密入库，见 D5）
         provider = ModelProvider(
             name=data.name,
             type=data.type,
             endpoint=data.endpoint,
-            api_key=data.api_key,
+            api_key=encrypt_api_key(data.api_key) if data.api_key else None,
             description=data.description,
             status="disconnected",  # 新建默认未连接
         )
@@ -61,7 +63,7 @@ class ProviderService:
         if data.endpoint is not None:
             provider.endpoint = data.endpoint
         if data.api_key is not None:
-            provider.api_key = data.api_key
+            provider.api_key = encrypt_api_key(data.api_key) if data.api_key else None
         if data.description is not None:
             provider.description = data.description
 
@@ -70,7 +72,12 @@ class ProviderService:
     async def delete_provider(self, provider_id: int) -> None:
         # 先确认存在
         await self.get_provider(provider_id)
-        await self.repo.delete_by_id(provider_id)
+        try:
+            await self.repo.delete_by_id(provider_id)
+        except IntegrityError:
+            # models.provider_id 是 ON DELETE RESTRICT（见 alembic c3_c4 迁移）：
+            # 供应商下仍有模型时删除会触发外键冲突，转成可读的业务错误而不是 500
+            raise BizException(code=400, message="该供应商下仍有模型，请先删除模型")
 
     async def test_connection(self, provider_id: int) -> dict:
         """测试供应商连接"""

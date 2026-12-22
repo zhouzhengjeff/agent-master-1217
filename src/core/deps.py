@@ -1,6 +1,7 @@
 from fastapi import Depends
 from fastapi.params import Query
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from src.infra.database import get_db
 from src.core.exceptions import BizException
 from src.utils.jwt_utils import verify_jwt, oauth2_scheme
@@ -19,11 +20,9 @@ async def get_current_user(
 ) -> User:
     """从 JWT token 中解析当前登录用户，用于保护接口"""
     try:
-        print(f"前端传递的token: {token}")
         payload = verify_jwt(token)
         user_id = int(payload.get("sub"))
-    except Exception as e:
-        print(f"token 校验失败: {token} 异常信息: {e}")
+    except Exception:
         raise BizException(code=401, message="未登录或 token 已过期")
 
     user = await db.get(User, user_id)

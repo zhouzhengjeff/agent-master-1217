@@ -13,9 +13,13 @@ class LLMModel(BaseModel):
     )
 
     # ===== 外键关联 =====
+    # index=True：按供应商列模型是列表页的常规访问路径，外键列不会自动建索引
     provider_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("model_providers.id", ondelete="CASCADE"),
+        # 与迁移 5b3af842ea57（C4）保持一致：有模型的供应商不可直接删除，
+        # 否则 create_all 建出的新库会静默级联删除模型
+        ForeignKey("model_providers.id", ondelete="RESTRICT"),
+        index=True,
         comment="所属供应商ID"
     )
     # relationship 让你可以通过 model.provider 直接访问供应商对象
@@ -33,7 +37,7 @@ class LLMModel(BaseModel):
         Integer, default=4096, comment="上下文窗口大小"
     )
     status: Mapped[str] = mapped_column(
-        String(50), default="available",
+        String(50), default="available", index=True,
         comment="状态: available/unavailable/rate_limited"
     )
 

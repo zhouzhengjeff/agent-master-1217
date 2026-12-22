@@ -1,5 +1,7 @@
 import { API_BASE } from '../config'
-import { tokenStorage } from './client'
+import { apiClient, tokenStorage } from './client'
+import { permissionStore } from '../permission-store'
+import type { PermissionsPayload } from '../permission-store'
 
 export interface LoginRequest {
   username: string
@@ -50,15 +52,20 @@ export const apiAuthService = {
   async login(data: LoginRequest): Promise<TokenResponse> {
     const result = await rawPost<TokenResponse>('/auth/login', data)
     tokenStorage.set(result.access_token)
+    // 登录成功后一次拉取权限并缓存；走 apiClient 复用 Authorization 头与业务码 401 处理，
+    // 失败不吞异常（由 Login 页既有 catch 展示错误，避免出现"有 token 无权限"的半登录态）
+    const payload = await apiClient.get<PermissionsPayload>('/auth/permissions')
+    permissionStore.set(payload)
     return result
   },
 
   logout() {
     tokenStorage.remove()
+    permissionStore.clear()
     localStorage.removeItem('user')
   },
 
   isLoggedIn(): boolean {
-    return !!tokenStorage.get()
+    return tokenStorage.isValid()
   },
 }

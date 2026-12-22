@@ -1,4 +1,4 @@
-from sqlalchemy import String, Text, Integer, JSON, Numeric, Boolean, BigInteger, ForeignKey, DateTime
+from sqlalchemy import String, Text, Integer, JSON, Numeric, Boolean, BigInteger, ForeignKey, DateTime, Index, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.core.base_model import BaseModel
 from datetime import datetime
@@ -13,17 +13,17 @@ class Agent(BaseModel):
         Text, nullable=True, comment="描述"
     )
     type: Mapped[str] = mapped_column(
-        String(50), comment="类型: conversation/tool/analysis/creative/workflow"
+        String(50), index=True, comment="类型: conversation/tool/analysis/creative/workflow"
     )
     status: Mapped[str] = mapped_column(
-        String(50), default="draft",
+        String(50), default="draft", index=True,
         comment="状态: active/inactive/error/draft"
     )
 
     # 关联模型（外键）
     model_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("models.id", ondelete="SET NULL"),
-        nullable=True, comment="关联的模型ID"
+        nullable=True, index=True, comment="关联的模型ID"
     )
 
     # 核心配置（JSON 存储）
@@ -59,6 +59,15 @@ class Agent(BaseModel):
 class AgentVersion(BaseModel):
     """Agent 版本表"""
     __tablename__ = "agent_versions"
+    __table_args__ = (
+        # 同一 Agent 下版本号不可重复（此前无任何约束）
+        UniqueConstraint("agent_id", "version", name="uq_agent_version"),
+        # GET /agents/{id}/versions 的访问路径；外键列不会自动建索引
+        Index("ix_agent_versions_agent_id", "agent_id"),
+        # 注意：「每个 Agent 最多一条当前版本」不在这里声明。它需要部分唯一索引
+        # (SQLite) 或生成列 (MySQL)，放进 ORM 会让 MySQL 退化成 UNIQUE(agent_id)。
+        # 该约束由 alembic/versions/*_m2_constraints.py 按方言分别建立，见 docs/adr/0002
+    )
 
     agent_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("agents.id", ondelete="CASCADE"),

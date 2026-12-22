@@ -1,4 +1,5 @@
 from src.core.config import get_settings
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 settings = get_settings()
@@ -14,6 +15,21 @@ engine = create_async_engine(
     pool_pre_ping=True, # 连接池在获取连接时，会先测试连接是否可用
 
 )
+
+
+# SQLite 默认不启用外键约束（PRAGMA foreign_keys 默认 0），不开则 ORM 里所有
+# ondelete 声明都不会被数据库执行，级联只能靠 SQLAlchemy 的 cascade，而它挡不住裸 SQL。
+# 见 docs/adr/0001-sqlite-foreign-keys-must-be-enabled.md
+if engine.dialect.name == "sqlite":
+    # 注意：异步引擎下 dbapi_connection 是 aiosqlite 的适配对象（模块名 aiosqlite.*），
+    # 不能用 sqlite3 模块名去判断；判断依据只能是 dialect.name。
+    @event.listens_for(engine.sync_engine, "connect")
+    def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute("PRAGMA foreign_keys=ON")
+        finally:
+            cursor.close()
 
 
 # 2. 创建会话工厂

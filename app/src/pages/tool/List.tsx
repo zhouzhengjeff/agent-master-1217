@@ -10,6 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { toolService } from '@/services/tool';
 import type { ToolRead } from '@/services/tool';
 import Pagination from '@/components/Pagination';
+import { Authorized } from '@/components/Authorized';
 
 const PAGE_SIZE = 5;
 
@@ -90,9 +91,11 @@ export default function ToolList() {
           <h1 className="text-3xl font-bold">工具管理</h1>
           <p className="text-muted-foreground mt-1">管理Agent可用的工具和函数</p>
         </div>
-        <Button onClick={() => navigate('/tools/create')}>
-          <Plus className="h-4 w-4 mr-2" />创建工具
-        </Button>
+        <Authorized code="tool:create">
+          <Button onClick={() => navigate('/tools/create')}>
+            <Plus className="h-4 w-4 mr-2" />创建工具
+          </Button>
+        </Authorized>
       </div>
 
       <div className="grid gap-4 md:grid-cols-4">
@@ -156,15 +159,21 @@ export default function ToolList() {
                   <TableCell>{getStatusBadge(tool.status)}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => handleToggle(tool)} title={tool.status === 'enabled' ? '停用' : '启用'}>
-                        {tool.status === 'enabled' ? <ToggleRight className="h-4 w-4 text-green-600" /> : <ToggleLeft className="h-4 w-4" />}
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => navigate(`/tools/${tool.id}/edit`)}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => { setToolToDelete(tool.id); setDeleteDialogOpen(true); }}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      <Authorized code="tool:enable">
+                        <Button variant="ghost" size="sm" onClick={() => handleToggle(tool)} title={tool.status === 'enabled' ? '停用' : '启用'}>
+                          {tool.status === 'enabled' ? <ToggleRight className="h-4 w-4 text-green-600" /> : <ToggleLeft className="h-4 w-4" />}
+                        </Button>
+                      </Authorized>
+                      <Authorized code="tool:update">
+                        <Button variant="ghost" size="sm" onClick={() => navigate(`/tools/${tool.id}/edit`)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      </Authorized>
+                      <Authorized code="tool:delete">
+                        <Button variant="ghost" size="sm" onClick={() => { setToolToDelete(tool.id); setDeleteDialogOpen(true); }}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </Authorized>
                     </div>
                   </TableCell>
                 </TableRow>

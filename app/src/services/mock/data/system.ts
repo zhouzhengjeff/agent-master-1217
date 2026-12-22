@@ -1,4 +1,26 @@
 import type { User, Role, ApiKey, AuditLog, SystemAlert, SystemSettings } from '../../types/system';
+import { ALL_PERMISSION_CODES, PERMISSION_CATALOG } from '@/config/permissions-catalog';
+
+// mock 角色的权限集直接由 56 条目录派生（overview-plan §5.4 禁止通配符、R-7 防目录漂移），
+// 语义与后端 src/modules/rbac/model.py 的 admin(56) / operator(37) / viewer(12) 对齐
+const BUSINESS_MODULES = ['agent', 'model', 'provider', 'prompt', 'knowledge', 'tool'];
+const moduleOf = (code: string) => code.split(':')[0];
+
+// 开发者：业务模块的非删除权限（不含任何 :delete）
+const developerPermissions = ALL_PERMISSION_CODES.filter(
+  (code) => BUSINESS_MODULES.includes(moduleOf(code)) && !code.endsWith(':delete'),
+);
+// 运营人员：开发者权限 + 系统三件套只读
+const operatorPermissions = [
+  ...developerPermissions,
+  'system:user:list',
+  'system:role:list',
+  'system:permission:list',
+];
+// 只读访客：各模块读权限 + Agent 版本历史 + 系统三件套只读
+const viewerPermissions = ALL_PERMISSION_CODES.filter(
+  (code) => code === 'agent:version' || code.endsWith(':read') || code.endsWith(':list'),
+);
 
 // 用户Mock数据
 export const mockUsers: User[] = [
@@ -71,7 +93,7 @@ export const mockRoles: Role[] = [
     name: 'admin',
     displayName: '系统管理员',
     description: '拥有系统所有权限',
-    permissions: ['*'],
+    permissions: ALL_PERMISSION_CODES,
     userCount: 1,
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
@@ -81,20 +103,7 @@ export const mockRoles: Role[] = [
     name: 'developer',
     displayName: '开发者',
     description: '可以创建和管理Agent、模型、工具等',
-    permissions: [
-      'agent:read',
-      'agent:write',
-      'model:read',
-      'model:write',
-      'prompt:read',
-      'prompt:write',
-      'knowledge:read',
-      'knowledge:write',
-      'tool:read',
-      'tool:write',
-      'conversation:read',
-      'analytics:read',
-    ],
+    permissions: developerPermissions,
     userCount: 5,
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-15T10:00:00Z',
@@ -104,14 +113,7 @@ export const mockRoles: Role[] = [
     name: 'operator',
     displayName: '运营人员',
     description: '可以查看和使用Agent，管理知识库',
-    permissions: [
-      'agent:read',
-      'agent:use',
-      'knowledge:read',
-      'knowledge:write',
-      'conversation:read',
-      'analytics:read',
-    ],
+    permissions: operatorPermissions,
     userCount: 8,
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-20T14:30:00Z',
@@ -121,11 +123,7 @@ export const mockRoles: Role[] = [
     name: 'viewer',
     displayName: '访客',
     description: '只能查看基本信息',
-    permissions: [
-      'agent:read',
-      'conversation:read',
-      'analytics:read',
-    ],
+    permissions: viewerPermissions,
     userCount: 12,
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
@@ -354,31 +352,10 @@ export const mockSystemSettings: SystemSettings = {
   },
 };
 
-// 权限Mock数据
-export const mockPermissions = [
-  { id: 'perm-001', code: 'agent:read',       name: 'Agent查看',     description: '查看Agent列表和详情' },
-  { id: 'perm-002', code: 'agent:create',     name: 'Agent创建',     description: '创建新Agent' },
-  { id: 'perm-003', code: 'agent:update',     name: 'Agent编辑',     description: '编辑Agent配置' },
-  { id: 'perm-004', code: 'agent:delete',     name: 'Agent删除',     description: '删除Agent' },
-  { id: 'perm-005', code: 'agent:publish',    name: 'Agent发布',     description: '发布/下线Agent' },
-  { id: 'perm-006', code: 'model:read',       name: '模型查看',      description: '查看模型列表' },
-  { id: 'perm-007', code: 'model:create',     name: '模型创建',      description: '添加模型' },
-  { id: 'perm-008', code: 'model:update',     name: '模型编辑',      description: '编辑模型配置' },
-  { id: 'perm-009', code: 'model:delete',     name: '模型删除',      description: '删除模型' },
-  { id: 'perm-010', code: 'prompt:read',      name: 'Prompt查看',    description: '查看Prompt列表' },
-  { id: 'perm-011', code: 'prompt:create',    name: 'Prompt创建',    description: '创建Prompt' },
-  { id: 'perm-012', code: 'prompt:update',    name: 'Prompt编辑',    description: '编辑Prompt' },
-  { id: 'perm-013', code: 'prompt:delete',    name: 'Prompt删除',    description: '删除Prompt' },
-  { id: 'perm-014', code: 'knowledge:read',   name: '知识库查看',    description: '查看知识库' },
-  { id: 'perm-015', code: 'knowledge:create', name: '知识库创建',    description: '创建知识库' },
-  { id: 'perm-016', code: 'knowledge:update', name: '知识库编辑',    description: '编辑知识库' },
-  { id: 'perm-017', code: 'knowledge:delete', name: '知识库删除',    description: '删除知识库' },
-  { id: 'perm-018', code: 'tool:read',        name: '工具查看',      description: '查看工具列表' },
-  { id: 'perm-019', code: 'tool:create',      name: '工具创建',      description: '注册工具' },
-  { id: 'perm-020', code: 'tool:delete',      name: '工具删除',      description: '删除工具' },
-  { id: 'perm-021', code: 'conversation:read','name': '对话日志查看', description: '查看对话记录' },
-  { id: 'perm-022', code: 'analytics:read',   name: '数据统计查看',  description: '查看统计报表' },
-  { id: 'perm-023', code: 'system:user',      name: '用户管理',      description: '管理系统用户' },
-  { id: 'perm-024', code: 'system:role',      name: '角色管理',      description: '管理角色权限' },
-  { id: 'perm-025', code: 'system:settings',  name: '系统设置',      description: '修改系统配置' },
-];
+// 权限Mock数据：直接由 56 条目录派生，mock 侧不再维护第二份字面量（R-7 防漂移）
+export const mockPermissions = PERMISSION_CATALOG.map((item, index) => ({
+  id: `perm-${String(index + 1).padStart(3, '0')}`,
+  code: item.code,
+  name: item.name,
+  description: item.description,
+}));

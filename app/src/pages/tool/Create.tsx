@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toolService } from '@/services/tool';
+import { Authorized } from '@/components/Authorized';
 
 interface ToolParameter {
   name: string; type: string; required: boolean; description: string;
@@ -80,7 +81,9 @@ export default function ToolCreate() {
         </div>
         <div className="flex gap-2">
           <Button type="button" variant="outline" onClick={() => navigate('/tools')}>取消</Button>
-          <Button type="submit" disabled={loading}>{loading ? '创建中...' : '创建工具'}</Button>
+          <Authorized code="tool:create">
+            <Button type="submit" disabled={loading}>{loading ? '创建中...' : '创建工具'}</Button>
+          </Authorized>
         </div>
       </div>
 

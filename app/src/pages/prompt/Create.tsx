@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Authorized } from '@/components/Authorized';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -185,13 +186,17 @@ export default function PromptCreate() {
               <History className="h-4 w-4 mr-1" />版本历史
             </Button>
           )}
-          <Button variant="outline" disabled={saving} onClick={handleSaveDraft}>
-            {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-            保存草稿
-          </Button>
-          <Button disabled={saving} onClick={() => setPublishDialogOpen(true)}>
-            发布
-          </Button>
+          <Authorized code={isEdit ? 'prompt:update' : 'prompt:create'}>
+            <Button variant="outline" disabled={saving} onClick={handleSaveDraft}>
+              {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+              保存草稿
+            </Button>
+          </Authorized>
+          <Authorized code="prompt:publish">
+            <Button disabled={saving} onClick={() => setPublishDialogOpen(true)}>
+              发布
+            </Button>
+          </Authorized>
         </div>
       </div>
 

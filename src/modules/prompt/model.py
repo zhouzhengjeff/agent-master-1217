@@ -1,4 +1,4 @@
-from sqlalchemy import String, Text, BigInteger, ForeignKey, Boolean, JSON, DateTime
+from sqlalchemy import String, Text, BigInteger, ForeignKey, Boolean, JSON, DateTime, Index, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.core.base_model import BaseModel
 from datetime import datetime
@@ -13,7 +13,7 @@ class Prompt(BaseModel):
         String(500), nullable=True, comment="描述"
     )
     category: Mapped[str] = mapped_column(
-        String(50), default="general", comment="分类"
+        String(50), default="general", index=True, comment="分类"
     )
     tags: Mapped[dict | None] = mapped_column(
         JSON, nullable=True, comment="标签列表，JSON 数组"
@@ -43,6 +43,12 @@ class Prompt(BaseModel):
 class PromptVersion(BaseModel):
     """Prompt 版本表"""
     __tablename__ = "prompt_versions"
+    __table_args__ = (
+        # 同一 Prompt 下版本号不可重复（此前无任何约束）
+        UniqueConstraint("prompt_id", "version", name="uq_prompt_version"),
+        # 按 Prompt 取版本历史是 GET /prompts/{id}/versions 的访问路径，外键列不会自动建索引
+        Index("ix_prompt_versions_prompt_id", "prompt_id"),
+    )
 
     prompt_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("prompts.id", ondelete="CASCADE"),
